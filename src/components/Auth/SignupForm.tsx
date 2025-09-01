@@ -13,7 +13,8 @@ export const SignupForm: React.FC<SignupFormProps> = ({ onToggleMode }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  
+  const [showPopup, setShowPopup] = useState(false); // 👈 new state
+
   const { signUp } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -28,11 +29,14 @@ export const SignupForm: React.FC<SignupFormProps> = ({ onToggleMode }) => {
     }
 
     const { error } = await signUp(email, password, fullName);
-    
+
     if (error) {
       setError(error.message);
+    } else {
+      // 👇 show popup on success
+      setShowPopup(true);
     }
-    
+
     setLoading(false);
   };
 
@@ -45,6 +49,7 @@ export const SignupForm: React.FC<SignupFormProps> = ({ onToggleMode }) => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          {/* --- Full Name --- */}
           <div>
             <label htmlFor="fullName" className="block text-sm font-medium text-gray-700 mb-2">
               Full Name
@@ -63,6 +68,7 @@ export const SignupForm: React.FC<SignupFormProps> = ({ onToggleMode }) => {
             </div>
           </div>
 
+          {/* --- Email --- */}
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
               Email Address
@@ -81,6 +87,7 @@ export const SignupForm: React.FC<SignupFormProps> = ({ onToggleMode }) => {
             </div>
           </div>
 
+          {/* --- Password --- */}
           <div>
             <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
               Password
@@ -106,12 +113,14 @@ export const SignupForm: React.FC<SignupFormProps> = ({ onToggleMode }) => {
             </div>
           </div>
 
+          {/* --- Error --- */}
           {error && (
             <div className="text-red-600 text-sm bg-red-50 p-3 rounded-lg border border-red-200">
               {error}
             </div>
           )}
 
+          {/* --- Submit Button --- */}
           <button
             type="submit"
             disabled={loading}
@@ -140,6 +149,22 @@ export const SignupForm: React.FC<SignupFormProps> = ({ onToggleMode }) => {
           </p>
         </div>
       </div>
+
+      {/* --- Popup Modal --- */}
+      {showPopup && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
+          <div className="bg-white rounded-xl shadow-lg p-6 text-center max-w-sm w-full">
+            <h2 className="text-lg font-semibold mb-2">Verify your email</h2>
+            <p className="text-gray-600 mb-4">We’ve sent a verification link to {email}. Please check your inbox.</p>
+            <button
+              onClick={() => setShowPopup(false)}
+              className="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-colors"
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

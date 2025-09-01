@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, BarChart3, CheckCircle, Clock, AlertTriangle, TrendingUp } from 'lucide-react';
+import { Plus, BarChart3, CheckCircle, Clock, AlertTriangle } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
 import { useAuth } from '../../hooks/useAuth';
 import { TaskCard } from './TaskCard';
@@ -12,30 +12,36 @@ import { Task } from '../../types';
 export const Dashboard: React.FC = () => {
   const { user } = useAuth();
   const { tasks, loading, createTask, updateTask, deleteTask } = useTasks(user?.id);
-  
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
-  
+
+  // ✅ Popup state
+  const [showPopup, setShowPopup] = useState(false);
+  const [popupMessage, setPopupMessage] = useState('');
+  const [popupColor, setPopupColor] = useState('bg-gray-700'); // default
+
   // Filter states
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedPriority, setSelectedPriority] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
 
-  // Filter tasks based on selected filters
+  // Filter tasks
   const filteredTasks = useMemo(() => {
     return tasks.filter(task => {
       const categoryMatch = selectedCategory === 'All' || task.category === selectedCategory;
       const priorityMatch = selectedPriority === 'All' || task.priority === selectedPriority.toLowerCase();
-      const statusMatch = selectedStatus === 'All' || 
+      const statusMatch =
+        selectedStatus === 'All' ||
         (selectedStatus === 'Completed' && task.completed) ||
         (selectedStatus === 'Pending' && !task.completed);
-      
+
       return categoryMatch && priorityMatch && statusMatch;
     });
   }, [tasks, selectedCategory, selectedPriority, selectedStatus]);
 
-  // Calculate statistics
+  // Stats
   const stats = useMemo(() => {
     const total = tasks.length;
     const completed = tasks.filter(task => task.completed).length;
@@ -45,6 +51,14 @@ export const Dashboard: React.FC = () => {
 
     return { total, completed, pending, highPriority, completionRate };
   }, [tasks]);
+
+  // ✅ Popup handler
+  const triggerPopup = (message: string, color: string) => {
+    setPopupMessage(message);
+    setPopupColor(color);
+    setShowPopup(true);
+    setTimeout(() => setShowPopup(false), 2000);
+  };
 
   const handleCreateTask = () => {
     setEditingTask(null);
@@ -56,11 +70,15 @@ export const Dashboard: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSaveTask = async (taskData: Omit<Task, 'id' | 'created_at' | 'updated_at' | 'user_id'>) => {
+  const handleSaveTask = async (
+    taskData: Omit<Task, 'id' | 'created_at' | 'updated_at' | 'user_id'>
+  ) => {
     if (editingTask) {
       await updateTask(editingTask.id, taskData);
+      triggerPopup('✅ Task updated successfully!', 'bg-blue-600');
     } else {
       await createTask(taskData);
+      triggerPopup('✅ Task created successfully!', 'bg-green-600');
     }
     setIsModalOpen(false);
     setEditingTask(null);
@@ -68,10 +86,15 @@ export const Dashboard: React.FC = () => {
 
   const handleToggleComplete = async (id: string, completed: boolean) => {
     await updateTask(id, { completed });
+    triggerPopup(
+      completed ? '🎉 Task marked as completed!' : '⏳ Task marked as pending!',
+      completed ? 'bg-emerald-600' : 'bg-yellow-600'
+    );
   };
 
   const handleDeleteTask = async (id: string) => {
     await deleteTask(id);
+    triggerPopup('🗑️ Task deleted successfully!', 'bg-red-600');
   };
 
   if (loading) {
@@ -86,9 +109,9 @@ export const Dashboard: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Welcome Section */}
+        {/* Welcome */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
             Welcome back, {user?.user_metadata?.full_name || 'User'}!
@@ -96,7 +119,7 @@ export const Dashboard: React.FC = () => {
           <p className="text-gray-600">Here's what you have on your plate today.</p>
         </div>
 
-        {/* Statistics */}
+        {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <StatsCard
             title="Total Tasks"
@@ -138,7 +161,7 @@ export const Dashboard: React.FC = () => {
           onStatusChange={setSelectedStatus}
         />
 
-        {/* Tasks Section */}
+        {/* Tasks */}
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-2xl font-bold text-gray-900">
             Your Tasks ({filteredTasks.length})
@@ -161,10 +184,9 @@ export const Dashboard: React.FC = () => {
               {tasks.length === 0 ? 'No tasks yet' : 'No tasks match your filters'}
             </h3>
             <p className="text-gray-600 mb-4">
-              {tasks.length === 0 
+              {tasks.length === 0
                 ? 'Get started by creating your first task'
-                : 'Try adjusting your filters or create a new task'
-              }
+                : 'Try adjusting your filters or create a new task'}
             </p>
             <button
               onClick={handleCreateTask}
@@ -176,7 +198,7 @@ export const Dashboard: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredTasks.map((task) => (
+            {filteredTasks.map(task => (
               <TaskCard
                 key={task.id}
                 task={task}
@@ -201,11 +223,16 @@ export const Dashboard: React.FC = () => {
       />
 
       {/* ChatBot */}
-      <ChatBot
-        tasks={tasks}
-        isOpen={isChatOpen}
-        onToggle={() => setIsChatOpen(!isChatOpen)}
-      />
+      <ChatBot tasks={tasks} isOpen={isChatOpen} onToggle={() => setIsChatOpen(!isChatOpen)} />
+
+      {/* ✅ Popup (center bottom with colors) */}
+      {showPopup && (
+        <div
+          className={`fixed bottom-6 left-1/2 transform -translate-x-1/2 ${popupColor} text-white px-6 py-3 rounded-lg shadow-lg animate-fade-in`}
+        >
+          {popupMessage}
+        </div>
+      )}
     </div>
   );
 };
